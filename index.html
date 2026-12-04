@@ -84,7 +84,7 @@ td:nth-child(2),th:nth-child(2){text-align:left}
 .q.sel{outline:3px solid var(--blue)}
 #tabs{display:none;gap:8px;padding:10px 16px 0;flex-wrap:wrap}
 #tabs button.on{background:var(--blue);color:#fff;border-color:var(--blue)}
-@media print{.screen,#tabs{display:none!important}}
+@media print{.screen,#tabs,#courts{display:none!important}}
 header{background:linear-gradient(100deg,#14213d,#2a4a8a);color:#fff;border-bottom:0}
 header h1{letter-spacing:.5px}
 header button{background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.4)}
@@ -106,6 +106,15 @@ header button{background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,
 .pl{width:44px;text-align:center;font-weight:700}
 .tbd{color:var(--muted)}
 .pt2{text-align:center;text-transform:uppercase;letter-spacing:1px;font-size:16px;margin:0 0 12px}
+.ct{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px}
+.ct.occ{border-left:6px solid #e8862a}.ct.prop{border-left:6px solid #2e9d4f}
+.ct h3 small{color:var(--muted);font-weight:400}.ct p{margin:6px 0}
+.lab{color:var(--muted);font-size:13px}
+.cpanel{display:none;padding:16px;border-top:3px solid var(--blue);max-width:1100px;margin:0 auto}
+.mr{margin:8px 0}.mr .rsc{width:58px;font:inherit;padding:5px 7px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.free{margin-top:8px}.free summary{cursor:pointer;color:var(--muted)}
+.rem{margin:4px 0;padding-left:22px}.rem li{margin:3px 0}
+.rem li:first-child .mini{outline:2px solid var(--blue)}
 #printArea{display:none}
 body.pp{--bg:#fff;--surface:#fff;--ink:#1d2433;--muted:#6b7385;--line:#d8dce5;background:#fff;color:#1d2433}
 body.pp>*:not(#printArea){display:none!important}
@@ -134,14 +143,16 @@ body.pp #printArea{display:block}
 <button class="big" onclick="A.tab='direct';go('tables')">🏆 Passer aux matchs de classement</button>
 <button class="big" id="hres" onclick="A.tab='haut';go('tables')" style="display:none">📋 Voir les tableaux haut et bas</button>
 <button class="big" id="hfull" onclick="go('full')" style="display:none">📊 Classement complet</button>
+<button class="big" id="hcourts" onclick="toCourts()" style="display:none">🏟️ Terrains (matchs de classement)</button>
 <button class="big danger" onclick="newT()">🆕 Nouveau tournoi</button>
 </div></main>
 
 <main id="pSetup" class="screen"><h2>Poules</h2>
 <div class="field"><label>Nombre de poules <select id="pc" onchange="pChange()"></select></label>
 <label>Nombre d'équipes <input type="number" id="pt" min="4" max="50" inputmode="numeric" onchange="pChange()"></label></div>
+<div class="field"><b>Type de rencontres :</b> <label><input type="radio" name="pm" value="qual" onchange="A.pool.mode=this.value;save()"> Qualificatives</label> <label><input type="radio" name="pm" value="ami" onchange="A.pool.mode=this.value;save()"> Amicales</label></div>
 <p id="pinfo" class="muted"></p><div id="pnames" class="pgrid"></div>
-<div class="actions"><button class="primary" onclick="go('pPlay')">Valider et saisir les matchs</button></div></main>
+<div class="actions"><button class="primary" onclick="pStart()">Valider et saisir les matchs</button></div></main>
 
 <main id="pPlay" class="screen"><h2>Matchs de poule <small id="pprog"></small></h2>
 <div class="actions"><button onclick="go('pSetup')">Modifier les poules</button>
@@ -159,8 +170,10 @@ body.pp #printArea{display:block}
 <div class="actions"><button onclick="A.tab='haut';go('tables')">← Tableaux</button><button class="primary" onclick="printFull()">Imprimer</button></div>
 <ol id="fl" class="fl"></ol></main>
 
+
+
 <div id="tview">
-<div id="tabs"><button id="tabH" onclick="tabSw('haut')">Tableau haut</button><button id="tabB" onclick="tabSw('bas')">Tableau bas</button><button onclick="go('qual')">← Qualification</button><button onclick="printBoth()">Imprimer les 2 tableaux</button><button onclick="go('full')">Classement complet</button></div>
+<div id="tabs"><button id="tabH" onclick="tabSw('haut')">Tableau haut</button><button id="tabB" onclick="tabSw('bas')">Tableau bas</button><button onclick="go('qual')">← Qualification</button><button onclick="printBoth()">Imprimer les 2 tableaux</button><button onclick="go('full')">Classement complet</button><button onclick="$('courts').scrollIntoView({behavior:'smooth'})">Terrains ↓</button></div>
 <section id="setup">
   <div class="field" id="nField">
     <label class="t" for="nSel">Nombre d'équipes</label>
@@ -194,6 +207,10 @@ body.pp #printArea{display:block}
   <div id="board"><svg id="lines"></svg><div id="rank"></div></div>
 </div>
 
+<section id="courts" class="cpanel"><h2>Terrains</h2>
+<div class="field"><label>Nombre de terrains <input type="number" id="nc" min="1" max="12" inputmode="numeric" onchange="ncCh()"></label></div>
+<p class="muted">Dès qu'un terrain est libre, l'appli propose le prochain match jouable, avec son arbitre. Touchez « Lancer ce match », puis indiquez le vainqueur à la fin du match.</p>
+<div id="cl" class="pgrid"></div><h3 style="margin-top:18px">En attente d'un terrain</h3><ol id="cq" class="rem"></ol></section>
 </div>
 <div id="printArea"></div>
 <script>
@@ -202,7 +219,7 @@ const $=id=>document.getElementById(id);
 
 const A_KEY='tournoi-v4';
 const newB=()=>({n:8,exit:null,total:null,teams:Array(25).fill(''),win:{}});
-let A={screen:'home',tab:'direct',title:'Tournoi',pool:{count:4,total:16,names:[],matches:[]},qual:null,tabs:{}};
+let A={screen:'home',tab:'direct',title:'Tournoi',pool:{count:4,total:16,names:[],matches:[],mode:null},qual:null,tabs:{},courts:2,live:{},last:{},refs:{},seq:0};
 try{const s=JSON.parse(localStorage.getItem(A_KEY));if(s&&s.screen)A=Object.assign(A,s)}catch(e){}
 let B=A.tabs[A.tab]||newB();
 const save=()=>{try{localStorage.setItem(A_KEY,JSON.stringify(A))}catch(e){}};
@@ -316,7 +333,7 @@ function render(){
       if(col){ if(r.w===null){d.className=cls.replace(' raw','');d.style.background=col;d.style.color='#1d2433'} else d.style.borderLeft='6px solid '+col; }
       if(t!==null&&r.a!==null&&r.b!==null){
         d.tabIndex=0;
-        const act=()=>{ if(B.win[m.id]===t) delete B.win[m.id]; else B.win[m.id]=t; save(); render(); };
+        const act=()=>{ if(B.win[m.id]===t) delete B.win[m.id]; else B.win[m.id]=t; save(); render(); if(A.tab!=='direct')renderCourts(); };
         d.onclick=act;
         d.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();act()}};
       }
@@ -398,7 +415,7 @@ const tn=(p,i)=>(A.pool.names[p][i]||'').trim()||(String.fromCharCode(65+p)+(i+1
 const sizes=(c,t)=>Array.from({length:c},(_,p)=>Math.floor(t/c)+(p<t%c?1:0));
 function go(s){A.screen=s;save();show()}
 function fitNames(){A.pool.names=sizes(A.pool.count,A.pool.total).map((n,p)=>Array.from({length:n},(_,i)=>(A.pool.names[p]||[])[i]||''))}
-function dropTables(){A.qual=null;delete A.tabs.haut;delete A.tabs.bas}
+function dropTables(){A.qual=null;delete A.tabs.haut;delete A.tabs.bas;A.live={};A.last={};A.refs={};A.seq=0;}
 function okEdit(){return !A.tabs.haut||confirm('Les tableaux de classement déjà créés seront supprimés. Continuer ?')}
 
 function renderPSetup(){
@@ -441,24 +458,23 @@ function renderPlay(){
     const n=names.length,need=n*(n-1)/2,ms=A.pool.matches.filter(m=>m.p===p),st=rankPool(p);
     const note=poolNote(p,st);
     const opt=names.map((_,i)=>`<option value="${i}">${esc(tn(p,i))}</option>`).join('');
-    let rem='';
-    for(let i=0;i<n;i++)for(let j=i+1;j<n;j++)if(!ms.some(m=>(m.a===i&&m.b===j)||(m.a===j&&m.b===i)))
-      rem+=`<button class="mini" onclick="pre(${p},${i},${j})">${esc(tn(p,i))} – ${esc(tn(p,j))}</button>`;
-    h+=`<section class="pool" style="--ph:${PH[p%PH.length]}"><h3>${PN(p)} <small>${ms.length}/${need} matchs</small></h3>
+    const rf=it=>it.ref!==null&&it.ref!==undefined?`<small> · arbitre : ${esc(tn(p,it.ref))}</small>`:(it.rtxt?`<small> · arbitre : le ${it.rtxt}</small>`:'');
+    const rem=poolPlan(p).map(it=>it.i!==null?`<li class="mr"><span class="tm"${cs(tn(p,it.i))}>${esc(tn(p,it.i))}</span> <input class="rsc" id="ra${p}_${it.i}_${it.j}" type="number" min="0" inputmode="numeric" aria-label="Score ${esc(tn(p,it.i))}"> – <input class="rsc" id="rb${p}_${it.i}_${it.j}" type="number" min="0" inputmode="numeric" aria-label="Score ${esc(tn(p,it.j))}"> <span class="tm"${cs(tn(p,it.j))}>${esc(tn(p,it.j))}</span>${rf(it)} <button class="mini" onclick="addR(${p},${it.i},${it.j})">Valider</button></li>`:`<li class="mr"><span>${it.txt}</span>${rf(it)}</li>`).join('');
+    h+=`<section class="pool" style="--ph:${PH[p%PH.length]}"><h3>${PN(p)} <small>Terrain ${p+1} · ${ms.length}/${need} matchs</small></h3>
 <div class="scroll"><table><tr><th>#<th>Équipe<th>J<th>V<th>D<th>PM<th>PE<th>Diff</tr>${st.map((s,k)=>`<tr><td>${k+1}<td${cs(s.name)}>${esc(s.name)}<td>${s.g}<td>${s.v}<td>${s.g-s.v}<td>${s.pm}<td>${s.pe}<td>${s.d>0?'+':''}${s.d}</tr>`).join('')}</table></div>
 ${note?`<p class="note"><i>${note}</i></p>`:''}<ul class="ml">${ms.map(m=>`<li><span class="${m.sa>m.sb?'wn':''}"><span class="tm"${cs(tn(p,m.a))}>${esc(tn(p,m.a))}</span> <b class="sc">${m.sa}</b></span> – <span class="${m.sb>m.sa?'wn':''}"><b class="sc">${m.sb}</b> <span class="tm"${cs(tn(p,m.b))}>${esc(tn(p,m.b))}</span></span> <button class="mini" aria-label="Supprimer ce match" onclick="delM('${m.id}')">✕</button></li>`).join('')}</ul>
-${rem?`<div class="add"><select id="a${p}" aria-label="Équipe 1">${opt}</select> contre <select id="b${p}" aria-label="Équipe 2">${opt}</select>
+${rem?`<div><small>Matchs à jouer, dans l'ordre (saisissez les scores) :</small><ol class="rem">${rem}</ol></div><details class="free"><summary>Saisir un autre match</summary><div class="add"><select id="a${p}" aria-label="Équipe 1">${opt}</select> contre <select id="b${p}" aria-label="Équipe 2">${opt}</select>
 <input id="sa${p}" type="number" min="0" inputmode="numeric" placeholder="pts" aria-label="Score équipe 1"> – <input id="sb${p}" type="number" min="0" inputmode="numeric" placeholder="pts" aria-label="Score équipe 2">
-<button onclick="addM(${p})">Ajouter le match</button></div><div><small>Matchs restants :</small> ${rem}</div>`:'<p class="ok">Poule terminée</p>'}</section>`;
+<button onclick="addM(${p})">Ajouter le match</button></div></details>`:'<p class="ok">Poule terminée</p>'}</section>`;
   });
+  const keep={};document.querySelectorAll('.rsc').forEach(e=>{if(e.value)keep[e.id]=e.value});
   $('ppools').innerHTML=h;
+  Object.keys(keep).forEach(id=>{const e=$(id);if(e)e.value=keep[id]});
   A.pool.names.forEach((_,p)=>{if($('b'+p))$('b'+p).value=1});
   const [d,t]=progress();$('pprog').textContent=d+' / '+t+' matchs joués';$('pnext').disabled=d<t;
 }
 function pre(p,i,j){$('a'+p).value=i;$('b'+p).value=j;$('sa'+p).focus()}
-function addM(p){
-  const a=+$('a'+p).value,b=+$('b'+p).value,sa=parseInt($('sa'+p).value,10),sb=parseInt($('sb'+p).value,10);
-  if(a===b)return alert('Choisissez deux équipes différentes.');
+function pushM(p,a,b,sa,sb){
   if(isNaN(sa)||isNaN(sb)||sa<0||sb<0)return alert('Saisissez les deux scores.');
   if(sa===sb)return alert('Pas de match nul : les deux scores doivent être différents.');
   if(A.pool.matches.some(m=>m.p===p&&((m.a===a&&m.b===b)||(m.a===b&&m.b===a))))return alert('Ce match est déjà saisi.');
@@ -469,6 +485,12 @@ function addM(p){
   const [d,t]=progress();
   if(d===t&&confirm('Tous les matchs de poule sont joués. Passer aux matchs de classement ?'))go('qual');
 }
+function addM(p){
+  const a=+$('a'+p).value,b=+$('b'+p).value;
+  if(a===b)return alert('Choisissez deux équipes différentes.');
+  pushM(p,a,b,parseInt($('sa'+p).value,10),parseInt($('sb'+p).value,10));
+}
+function addR(p,i,j){pushM(p,i,j,parseInt($('ra'+p+'_'+i+'_'+j).value,10),parseInt($('rb'+p+'_'+i+'_'+j).value,10))}
 function delM(id){if(!okEdit())return;dropTables();A.pool.matches=A.pool.matches.filter(m=>m.id!==id);save();renderPlay()}
 
 /* Qualification : 1ers, puis 2es, puis 3es... chaque rang trié selon cmp */
@@ -534,7 +556,7 @@ function qOk(){
   const q=A.qual,T=A.pool.total;
   const mk=(l,exit,total)=>{const teams=seedTeams(l).map(t=>tn(t.p,t.i));while(teams.length<25)teams.push('');return{n:l.length,exit,total,teams,win:{}}};
   if(A.tabs.haut&&!confirm('Recréer les tableaux efface les résultats déjà saisis. Continuer ?'))return;
-  A.tabs.haut=mk(q.haut,'top',null);A.tabs.bas=mk(q.bas,'bottom',T);A.tab='haut';go('tables');
+  A.tabs.haut=mk(q.haut,'top',null);A.tabs.bas=mk(q.bas,'bottom',T);A.live={};A.last={};A.refs={};A.seq=0;A.tab='haut';go('tables');
 }
 function tabSw(k){A.tab=k;save();show()}
 
@@ -633,18 +655,130 @@ function printFull(){
 }
 function newT(){
   if(!confirm('Nouveau tournoi : toutes les données saisies (poules, matchs, qualifications, tableaux) seront effacées. Le nom du tournoi est conservé. Continuer ?'))return;
-  A.pool={count:4,total:16,names:[],matches:[]};A.qual=null;A.tabs={};A.tab='direct';B=newB();
+  A.pool={count:4,total:16,names:[],matches:[],mode:null};A.qual=null;A.tabs={};A.live={};A.last={};A.refs={};A.seq=0;A.tab='direct';B=newB();
   go('home');
 }
 
+/* ===== Ordre des matchs de poule, arbitres, terrains ===== */
+const cmpA=(x,y)=>{for(let i=0;i<x.length;i++)if(x[i]!==y[i])return x[i]-y[i];return 0};
+const schoolP=(p,i)=>{const c=(A.pool.names[p][i]||'').trim();return c?sk(c):'#'+p+'_'+i};
+// ordre d'une poule : on joue d'abord les équipes qui ont le moins joué et attendu le plus longtemps
+function roundOrder(n){
+  const pairs=[],last=Array(n).fill(-1),cnt=Array(n).fill(0),out=[];
+  for(let i=0;i<n;i++)for(let j=i+1;j<n;j++)pairs.push([i,j]);
+  while(pairs.length){
+    let best=0,bs=null;
+    pairs.forEach(([a,b],k)=>{const sc=[cnt[a]+cnt[b],-Math.min(out.length-last[a],out.length-last[b]),k];if(!bs||cmpA(sc,bs)<0){bs=sc;best=k}});
+    const [a,b]=pairs.splice(best,1)[0];out.push([a,b]);last[a]=last[b]=out.length-1;cnt[a]++;cnt[b]++;
+  }
+  return out;
+}
+// matchs restants d'une poule, dans l'ordre, avec arbitre (équipe de la poule, d'un autre établissement si possible)
+function poolPlan(p){
+  const n=A.pool.names[p].length,ms=A.pool.matches.filter(m=>m.p===p);
+  const find=(i,j)=>ms.find(m=>(m.a===i&&m.b===j)||(m.a===j&&m.b===i));
+  const nm_=i=>esc(tn(p,i));
+  if(n===3&&A.pool.mode==='qual'){ // 3e contre 2e, le 1er contre le perdant, puis le 1er contre le gagnant
+    const f=find(2,1),items=[];
+    if(!f)return [{i:2,j:1,ref:0},{i:null,txt:nm_(0)+' – perdant de '+nm_(2)+'/'+nm_(1),rtxt:'gagnant'},{i:null,txt:nm_(0)+' – gagnant de '+nm_(2)+'/'+nm_(1),rtxt:'perdant'}];
+    const w=f.sa>f.sb?f.a:f.b,l=f.sa>f.sb?f.b:f.a;
+    if(!find(0,l))items.push({i:0,j:l,ref:w});
+    if(!find(0,w))items.push({i:0,j:w,ref:l});
+    return items;
+  }
+  const cnt=Array(n).fill(0),out=[];
+  roundOrder(n).forEach(([a,b])=>{
+    let ref=null;
+    if(n>2){let bs=null;for(let r=0;r<n;r++){if(r===a||r===b)continue;
+      const sc=[(schoolP(p,r)===schoolP(p,a)||schoolP(p,r)===schoolP(p,b))?1:0,cnt[r],r];if(!bs||cmpA(sc,bs)<0){bs=sc;ref=r}}cnt[ref]++}
+    if(!find(a,b))out.push({i:a,j:b,ref});
+  });
+  return out;
+}
+function pStart(){
+  if(!A.pool.mode)return alert('Précisez d\'abord : rencontres amicales ou qualificatives ?');
+  go('pPlay');
+}
+
+/* Terrains pour les matchs de classement, attribution au fil de l'eau */
+const tid=(k,i)=>k+':'+i;
+const skey=n=>REG.fam[sk(n)]!==undefined?sk(n):'#'+n;
+function tabInfo(k){
+  const keep=B;B=A.tabs[k];
+  const T=build(B.n,'top',offset()),{R}=resolve(T);
+  const ms=T.matches.map(m=>{const r=R[m.id];return{key:k+':'+m.id,k,id:m.id,a:r.a,b:r.b,w:r.w,col:m.col,title:m.title||'',an:r.a===null?'':nm(r.a),bn:r.b===null?'':nm(r.b)}});
+  const names=Array.from({length:B.n},(_,i)=>nm(i));
+  B=keep;return{ms,names};
+}
+function compute(){
+  refreshReg();
+  const info={haut:tabInfo('haut'),bas:tabInfo('bas')},busy=new Set(),onCourt={},ready=[];
+  Object.keys(A.live).forEach(key=>{
+    const l=A.live[key],[k,id]=key.split(':'),m=info[k].ms.find(x=>x.id===id);
+    if(!m||m.w!==null||m.a===null||m.b===null){delete A.live[key];return}
+    onCourt[l.court]={m,ref:l.ref};busy.add(tid(k,m.a));busy.add(tid(k,m.b));if(l.ref)busy.add(l.ref);
+  });
+  ['haut','bas'].forEach(k=>info[k].ms.forEach(m=>{if(m.a!==null&&m.b!==null&&m.w===null&&!A.live[m.key])ready.push(m)}));
+  const lastOf=m=>Math.min(A.last[tid(m.k,m.a)]??-1,A.last[tid(m.k,m.b)]??-1);
+  const key3=m=>[lastOf(m),m.col,m.k==='haut'?0:1];
+  ready.sort((x,y)=>cmpA(key3(x),key3(y)));
+  const rdy=new Set();ready.forEach(m=>{rdy.add(tid(m.k,m.a));rdy.add(tid(m.k,m.b))});
+  const N=Math.max(A.courts,...Object.keys(onCourt).map(Number)),props=[],used=new Set();
+  // arbitre : de préférence une équipe libre du même tableau, sinon de n'importe quel tableau ; autre établissement si possible
+  const refFor=m=>{
+    const pa=tid(m.k,m.a),pb=tid(m.k,m.b),sa=skey(info[m.k].names[m.a]),sb=skey(info[m.k].names[m.b]);let bs=null,ref=null;
+    ['haut','bas'].forEach(k=>info[k].names.forEach((nme,i)=>{
+      const id=tid(k,i);if(busy.has(id)||id===pa||id===pb)return;
+      const sc=[k===m.k?0:1,(skey(nme)===sa||skey(nme)===sb)?1:0,rdy.has(id)?1:0,A.refs[id]||0,i];
+      if(!bs||cmpA(sc,bs)<0){bs=sc;ref=id}
+    }));
+    return ref;
+  };
+  for(let c=1;c<=N;c++){
+    if(onCourt[c])continue;
+    const m=ready.find(x=>!used.has(x.key)&&!busy.has(tid(x.k,x.a))&&!busy.has(tid(x.k,x.b)));
+    if(!m)continue;
+    used.add(m.key);const ref=refFor(m);
+    busy.add(tid(m.k,m.a));busy.add(tid(m.k,m.b));if(ref)busy.add(ref);
+    props.push({court:c,m,ref});
+  }
+  return{info,onCourt,props,queue:ready.filter(m=>!used.has(m.key)),N};
+}
+function launch(court){
+  const c=compute(),pr=c.props.find(x=>x.court===court);if(!pr)return;
+  A.live[pr.m.key]={court,ref:pr.ref};const s=++A.seq;
+  A.last[tid(pr.m.k,pr.m.a)]=s;A.last[tid(pr.m.k,pr.m.b)]=s;
+  if(pr.ref){A.last[pr.ref]=s;A.refs[pr.ref]=(A.refs[pr.ref]||0)+1}
+  save();refreshT();
+}
+const refreshT=()=>{render();renderCourts()};
+const setWin=(k,id,t)=>{A.tabs[k].win[id]=t;save();refreshT()};
+const unlaunch=key=>{delete A.live[key];save();refreshT()};
+const ncCh=()=>{const v=parseInt($('nc').value,10);if(v>=1&&v<=12){A.courts=v;save()}refreshT()};
+function renderCourts(){
+  const c=compute(),nmz=id=>{const [k,i]=id.split(':');return c.info[k].names[+i]};
+  const lab=m=>(m.k==='haut'?'Tableau haut':'Tableau bas')+' · '+(m.title||'tour '+(m.col+1));
+  const tm=n=>`<span class="tm"${cs(n)}>${esc(n)}</span>`;
+  $('nc').value=A.courts;let h='';
+  for(let k=1;k<=c.N;k++){
+    const o=c.onCourt[k],pr=c.props.find(x=>x.court===k);
+    if(o){const m=o.m;h+=`<div class="ct occ"><h3>Terrain ${k} <small>en cours</small></h3><p>${tm(m.an)} contre ${tm(m.bn)}</p><p class="lab">${lab(m)}</p><p>Arbitre : ${o.ref?tm(nmz(o.ref)):'à désigner'}</p><div class="actions"><button onclick="setWin('${m.k}','${m.id}',${m.a})">Vainqueur : ${esc(m.an)}</button><button onclick="setWin('${m.k}','${m.id}',${m.b})">Vainqueur : ${esc(m.bn)}</button><button class="mini" onclick="unlaunch('${m.key}')">Annuler</button></div></div>`}
+    else if(pr){const m=pr.m;h+=`<div class="ct prop"><h3>Terrain ${k} <small>libre</small></h3><p>Proposé : ${tm(m.an)} contre ${tm(m.bn)}</p><p class="lab">${lab(m)}</p><p>Arbitre : ${pr.ref?tm(nmz(pr.ref)):'à désigner'}</p><button class="primary" onclick="launch(${k})">Lancer ce match</button></div>`}
+    else h+=`<div class="ct"><h3>Terrain ${k} <small>libre</small></h3><p class="muted">Aucun match jouable pour l'instant.</p></div>`;
+  }
+  $('cl').innerHTML=h;
+  $('cq').innerHTML=c.queue.map(m=>`<li>${tm(m.an)} contre ${tm(m.bn)} <small>${lab(m)}</small></li>`).join('')||'<li class="muted">Aucun</li>';
+}
+
+function toCourts(){if(A.tab==='direct')A.tab='haut';go('tables');$('courts').scrollIntoView({behavior:'smooth'})}
 function show(){
   setTitle();
   const map={home:'home',pSetup:'pSetup',pPlay:'pPlay',qual:'qual',tables:'tview',full:'full'};
   Object.values(map).forEach(id=>$(id).style.display=id===map[A.screen]?'block':'none');
   document.querySelectorAll('.tonly').forEach(e=>e.style.display=A.screen==='tables'?'':'none');
-  if(A.screen==='home'){$('hres').style.display=A.tabs.haut?'':'none';$('hpool').textContent=A.pool.matches.length?'🏁 Reprendre les matchs de poule':'🏁 Saisir les matchs de poule';$('ttlIn').value=A.title;$('hfull').style.display=A.tabs.haut?'':'none'}
+  if(A.screen==='home'){$('hres').style.display=A.tabs.haut?'':'none';$('hpool').textContent=A.pool.matches.length?'🏁 Reprendre les matchs de poule':'🏁 Saisir les matchs de poule';$('ttlIn').value=A.title;$('hfull').style.display=$('hcourts').style.display=A.tabs.haut?'':'none'}
   if(A.screen==='full')$('fl').innerHTML=fullHTML();
-  if(A.screen==='pSetup'){fitNames();renderPSetup()}
+  if(A.screen==='pSetup'){fitNames();renderPSetup();document.querySelectorAll('input[name=pm]').forEach(r=>r.checked=r.value===A.pool.mode)}
   if(A.screen==='pPlay')renderPlay();
   if(A.screen==='qual')renderQual();
   if(A.screen==='tables'){
@@ -655,6 +789,7 @@ function show(){
     $('tabH').classList.toggle('on',A.tab==='haut');$('tabB').classList.toggle('on',A.tab==='bas');
     sel.value=B.n;drawNames();drawExit();render();
     $('setup').classList.toggle('open',direct&&(!ready()||!B.teams.some(t=>t.trim())));
+    $('courts').style.display=direct?'none':'block';if(!direct)renderCourts();
   }
 }
 show();
